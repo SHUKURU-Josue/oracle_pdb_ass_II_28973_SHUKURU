@@ -1,0 +1,420 @@
+<div align="center">
+
+<img src="https://img.shields.io/badge/Oracle-21c-F80000?style=for-the-badge&logo=oracle&logoColor=white"/>
+<img src="https://img.shields.io/badge/SQL*Plus-SYSDBA-1B3A6B?style=for-the-badge&logo=oracle&logoColor=white"/>
+<img src="https://img.shields.io/badge/Status-Completed-22c55e?style=for-the-badge"/>
+<img src="https://img.shields.io/badge/Student-SH__28973-F80000?style=for-the-badge"/>
+
+---
+
+# 🗄️ Oracle Database Administration Tasks
+
+### Pluggable Database (PDB) Management & Oracle Enterprise Manager (OEM)
+**Student:** SH &nbsp;|&nbsp; **ID:** 28973 &nbsp;|&nbsp; **Oracle Version:** 21c
+
+</div>
+
+---
+
+## 📋 Table of Contents
+
+- [Overview](#-overview)
+- [Task 2 — Create Temporary PDB](#-task-2--create-temporary-pdb)
+  - [Step 1: Connect to CDB](#step-1-connect-to-cdb-as-sysdba)
+  - [Step 2: Create the PDB](#step-2-create-the-pdb)
+  - [Step 3: Open & Verify PDB](#step-3-open--verify-pdb-exists)
+- [Task 2 — Delete Temporary PDB](#-task-2--delete-temporary-pdb)
+  - [Step 4: Close the PDB](#step-4-close-the-pdb)
+  - [Step 5: Drop the PDB](#step-5-drop-the-pdb-including-datafiles)
+  - [Step 6: Confirm Deletion](#step-6-confirm-deletion)
+- [Task 3 — Oracle Enterprise Manager](#-task-3--oracle-enterprise-manager-oem)
+  - [Configure EM Express](#configure-em-express)
+  - [Access OEM Dashboard](#access-oem-dashboard)
+  - [View Completed PDB Tasks in OEM](#view-completed-pdb-tasks-in-oem)
+- [Screenshot Evidence Checklist](#-screenshot-evidence-checklist)
+- [Troubleshooting](#-troubleshooting)
+- [Quick Reference](#-quick-reference--full-command-sequence)
+
+---
+
+## 🔍 Overview
+
+This repository documents the complete steps for:
+
+1. **Creating** a temporary Oracle Pluggable Database (PDB) named `sh_to_delete_pdb_28973`
+2. **Verifying** its existence using SQL queries
+3. **Deleting** the PDB completely (including all datafiles from disk)
+4. **Confirming** the PDB no longer exists
+5. **Configuring and accessing** Oracle Enterprise Manager (OEM / EM Express)
+
+> All tasks performed on **Oracle Database 21c** via SQL\*Plus connected as `SYSDBA`.
+
+| Field | Value |
+|---|---|
+| 👤 Student | SH |
+| 🆔 Student ID | 28973 |
+| 🗄️ Oracle Version | Oracle 21c |
+| 📦 PDB Name | `sh_to_delete_pdb_28973` |
+| 🔐 Connected As | SYSDBA |
+
+---
+
+## 🟢 Task 2 — Create Temporary PDB
+
+### Step 1: Connect to CDB as SYSDBA
+
+Connect to the **Container Database (CDB)** with SYSDBA privileges, then verify you're in `CDB$ROOT`:
+
+```sql
+-- Connect to Oracle as SYSDBA
+sqlplus / as sysdba
+
+-- Verify current container
+SHOW CON_NAME;
+```
+
+**Expected output:**
+```
+CON_NAME
+------------------------------
+CDB$ROOT
+```
+
+---
+
+### Step 2: Create the PDB
+
+Create the temporary PDB using the seed database (`PDB$SEED`) as the template:
+
+```sql
+CREATE PLUGGABLE DATABASE sh_to_delete_pdb_28973
+  ADMIN USER pdb_admin IDENTIFIED BY Oracle123
+  FILE_NAME_CONVERT = ('/pdbseed/', '/sh_to_delete_pdb_28973/');
+```
+
+**Expected output:**
+```
+Pluggable database created.
+```
+
+> 📸 **SCREENSHOT #1** — Capture the `CREATE PLUGGABLE DATABASE` command and the success message.
+
+---
+
+### Step 3: Open & Verify PDB Exists
+
+Open the newly created PDB, then confirm it appears in the database list:
+
+```sql
+-- Open the PDB
+ALTER PLUGGABLE DATABASE sh_to_delete_pdb_28973 OPEN;
+
+-- Verify: List all PDBs
+SHOW PDBS;
+```
+
+**Expected output (SHOW PDBS):**
+```
+    CON_ID CON_NAME                       OPEN MODE  RESTRICTED
+---------- ------------------------------ ---------- ----------
+         2 PDB$SEED                       READ ONLY  NO
+         3 SH_TO_DELETE_PDB_28973         READ WRITE NO
+```
+
+```sql
+-- Detailed verification via DBA_PDBS
+SELECT pdb_id, pdb_name, status, open_mode
+FROM   dba_pdbs
+WHERE  pdb_name = 'SH_TO_DELETE_PDB_28973';
+
+-- Verification via V$PDBS
+SELECT con_id, name, open_mode, restricted
+FROM   v$pdbs
+WHERE  name = 'SH_TO_DELETE_PDB_28973';
+```
+
+> 📸 **SCREENSHOT #2** — Capture `SHOW PDBS` output with `SH_TO_DELETE_PDB_28973` listed.
+
+> 📸 **SCREENSHOT #3** — Capture the `SELECT` query results showing PDB details and status.
+
+---
+
+## 🔴 Task 2 — Delete Temporary PDB
+
+### Step 4: Close the PDB
+
+> ⚠️ **Important:** A PDB **must be closed** before it can be dropped.
+
+```sql
+-- Close the PDB
+ALTER PLUGGABLE DATABASE sh_to_delete_pdb_28973 CLOSE IMMEDIATE;
+
+-- Verify it is closed
+SHOW PDBS;
+```
+
+**Expected output:**
+```
+    CON_ID CON_NAME                       OPEN MODE  RESTRICTED
+---------- ------------------------------ ---------- ----------
+         3 SH_TO_DELETE_PDB_28973         MOUNTED
+```
+
+---
+
+### Step 5: Drop the PDB Including Datafiles
+
+Permanently delete the PDB and **all associated datafiles** from disk:
+
+```sql
+DROP PLUGGABLE DATABASE sh_to_delete_pdb_28973 INCLUDING DATAFILES;
+```
+
+**Expected output:**
+```
+Pluggable database dropped.
+```
+
+> 📸 **SCREENSHOT #4** — Capture the `DROP PLUGGABLE DATABASE` command and success message.
+
+---
+
+### Step 6: Confirm Deletion
+
+Verify the PDB **no longer exists** in the system:
+
+```sql
+-- Should NOT show sh_to_delete_pdb_28973 anymore
+SHOW PDBS;
+
+-- Should return: no rows selected
+SELECT pdb_name, status
+FROM   dba_pdbs
+WHERE  pdb_name = 'SH_TO_DELETE_PDB_28973';
+```
+
+**Expected output:**
+```
+no rows selected
+```
+
+> 📸 **SCREENSHOT #5** — Capture `SHOW PDBS` output — `SH_TO_DELETE_PDB_28973` must be **absent**.
+
+> 📸 **SCREENSHOT #6** — Capture the query returning **`no rows selected`**.
+
+---
+
+## 🖥️ Task 3 — Oracle Enterprise Manager (OEM)
+
+### Configure EM Express
+
+Oracle 21c includes **EM Express** as the built-in browser-based management interface.
+
+#### Step 1 — Check and Set the HTTPS Port
+
+```sql
+-- Check current port (0 means not yet configured)
+SELECT dbms_xdb_config.gethttpsport() FROM dual;
+
+-- Set port to 5500
+EXEC dbms_xdb_config.sethttpsport(5500);
+
+-- Confirm port is now active
+SELECT dbms_xdb_config.gethttpsport() FROM dual;
+```
+
+**Expected output:**
+```
+DBMS_XDB_CONFIG.GETHTTPSPORT()
+------------------------------
+                          5500
+```
+
+---
+
+### Access OEM Dashboard
+
+Open your browser and navigate to:
+
+```
+https://localhost:5500/em
+```
+
+Login with:
+
+| Field | Value |
+|---|---|
+| Username | `SYS` or `SYSTEM` |
+| Password | Your database password |
+| Container Name | *(leave blank — defaults to CDB$ROOT)* |
+| Connect As | `SYSDBA` |
+
+> ⚠️ If you see a **certificate warning**, this is normal (self-signed cert).
+> Click **Advanced → Proceed to site** (Chrome) or **Accept the Risk** (Firefox).
+
+> 📸 **SCREENSHOT #7** — Capture the EM Express **login page** with the full URL visible in the browser address bar.
+
+---
+
+### View Completed PDB Tasks in OEM
+
+Once logged in, navigate to these sections to show your completed PDB work:
+
+| Navigation Path | What It Shows |
+|---|---|
+| **Configuration → Pluggable Databases** | Current PDBs — absence of `sh_to_delete_pdb_28973` proves deletion ✅ |
+| **Performance → Alert Log** | Search for `sh_to_delete_pdb_28973` — shows CREATE and DROP entries with timestamps |
+| **Storage → Jobs** | Recent DDL activity log |
+
+You can also run this SQL audit query to confirm the completed operations:
+
+```sql
+-- View audit trail of PDB operations
+SELECT os_username, username, action_name, obj_name, timestamp
+FROM   dba_audit_trail
+WHERE  obj_name = 'SH_TO_DELETE_PDB_28973'
+ORDER  BY timestamp;
+```
+
+> 📸 **SCREENSHOT #8** — Capture the OEM **Dashboard** showing:
+> - ✅ Your **username** visible (top-right corner)
+> - ✅ **Database name** visible
+> - ✅ **PDB section** (Pluggable Databases panel)
+> - ✅ Oracle environment overview
+
+---
+
+## 📸 Screenshot Evidence Checklist
+
+| # | Task | When to Capture | What Must Be Visible |
+|---|---|---|---|
+| **1** | PDB Creation | After `CREATE PLUGGABLE DATABASE` | Command + `Pluggable database created.` |
+| **2** | Verify Exists #1 | After `SHOW PDBS` | `SH_TO_DELETE_PDB_28973` listed with `READ WRITE` |
+| **3** | Verify Exists #2 | After `SELECT` query | PDB details, status = NORMAL |
+| **4** | PDB Deletion | After `DROP PLUGGABLE DATABASE` | Command + `Pluggable database dropped.` |
+| **5** | Confirm Deleted #1 | After `SHOW PDBS` | `SH_TO_DELETE_PDB_28973` **NOT listed** |
+| **6** | Confirm Deleted #2 | After `SELECT` query | `no rows selected` message |
+| **7** | OEM Login | In browser | URL bar + EM Express login page |
+| **8** | OEM Dashboard | After logging in | Username + database name + PDB panel |
+
+---
+
+## 🔧 Troubleshooting
+
+<details>
+<summary><strong>❌ PDB Creation: FILE_NAME_CONVERT path not found</strong></summary>
+
+Find your actual Oracle data file paths and adjust the `FILE_NAME_CONVERT` parameter:
+
+```sql
+-- Find actual file locations
+SELECT name FROM v$datafile;
+
+-- Adjust the path accordingly, e.g.:
+CREATE PLUGGABLE DATABASE sh_to_delete_pdb_28973
+  ADMIN USER pdb_admin IDENTIFIED BY Oracle123
+  FILE_NAME_CONVERT = (
+    '/u01/app/oracle/oradata/ORCL/pdbseed/',
+    '/u01/app/oracle/oradata/ORCL/sh_to_delete_pdb_28973/'
+  );
+```
+</details>
+
+<details>
+<summary><strong>❌ PDB Deletion: Cannot drop — pluggable database is open</strong></summary>
+
+```sql
+-- Close the PDB first
+ALTER PLUGGABLE DATABASE sh_to_delete_pdb_28973 CLOSE IMMEDIATE;
+
+-- Then retry the drop
+DROP PLUGGABLE DATABASE sh_to_delete_pdb_28973 INCLUDING DATAFILES;
+```
+</details>
+
+<details>
+<summary><strong>❌ EM Express: Port returns 0 (not configured)</strong></summary>
+
+```sql
+-- Set port and verify
+EXEC dbms_xdb_config.sethttpsport(5500);
+SELECT dbms_xdb_config.gethttpsport() FROM dual;
+```
+If port 5500 is already in use, try 5501:
+```sql
+EXEC dbms_xdb_config.sethttpsport(5501);
+```
+</details>
+
+<details>
+<summary><strong>❌ EM Express: XML DB component not found</strong></summary>
+
+```sql
+-- Check if Oracle XML DB is installed
+SELECT comp_name, version, status
+FROM   dba_registry
+WHERE  comp_name = 'Oracle XML Database';
+```
+If it shows `INVALID`, contact your DBA to reinstall the XML DB component.
+</details>
+
+---
+
+## ⚡ Quick Reference — Full Command Sequence
+
+Copy and paste the complete sequence below in order:
+
+```sql
+-- ══════════════════════════════════════════
+--  CONNECT & VERIFY CONTAINER
+-- ══════════════════════════════════════════
+sqlplus / as sysdba
+SHOW CON_NAME;
+
+-- ══════════════════════════════════════════
+--  TASK 2: CREATE TEMPORARY PDB
+-- ══════════════════════════════════════════
+CREATE PLUGGABLE DATABASE sh_to_delete_pdb_28973
+  ADMIN USER pdb_admin IDENTIFIED BY Oracle123
+  FILE_NAME_CONVERT = ('/pdbseed/', '/sh_to_delete_pdb_28973/');
+
+ALTER PLUGGABLE DATABASE sh_to_delete_pdb_28973 OPEN;
+
+-- Verify creation
+SHOW PDBS;
+SELECT pdb_id, pdb_name, status, open_mode
+FROM   dba_pdbs
+WHERE  pdb_name = 'SH_TO_DELETE_PDB_28973';
+
+-- ══════════════════════════════════════════
+--  TASK 2: DELETE TEMPORARY PDB
+-- ══════════════════════════════════════════
+ALTER PLUGGABLE DATABASE sh_to_delete_pdb_28973 CLOSE IMMEDIATE;
+DROP PLUGGABLE DATABASE sh_to_delete_pdb_28973 INCLUDING DATAFILES;
+
+-- Confirm deletion
+SHOW PDBS;
+SELECT pdb_name, status
+FROM   dba_pdbs
+WHERE  pdb_name = 'SH_TO_DELETE_PDB_28973';
+
+-- ══════════════════════════════════════════
+--  TASK 3: CONFIGURE OEM / EM EXPRESS
+-- ══════════════════════════════════════════
+SELECT dbms_xdb_config.gethttpsport() FROM dual;
+EXEC dbms_xdb_config.sethttpsport(5500);
+SELECT dbms_xdb_config.gethttpsport() FROM dual;
+-- Open browser → https://localhost:5500/em
+```
+
+---
+
+<div align="center">
+
+**Oracle 21c &nbsp;|&nbsp; PDB Management &nbsp;|&nbsp; Student: SH &nbsp;|&nbsp; ID: 28973**
+
+<img src="https://img.shields.io/badge/Task%202-PDB%20Create%20%26%20Delete-22c55e?style=flat-square"/>
+<img src="https://img.shields.io/badge/Task%203-OEM%20Configuration-22c55e?style=flat-square"/>
+<img src="https://img.shields.io/badge/Screenshots-8%20Required-F80000?style=flat-square"/>
+
+</div>
